@@ -80,9 +80,7 @@ Void-black theme: `#000000` background, `#111111` panels, electric blue `#0099FF
 
 ## Live demo
 
-https://zainify9898.github.io/error-decoder/
-
-(Vercel link to be added after deployment.)
+**https://error-decoder-kappa.vercel.app/**
 
 ## License
 
