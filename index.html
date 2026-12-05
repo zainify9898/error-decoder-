@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Error Decoder — Paste a cryptic error, get a plain-English fix</title>
+<meta name="description" content="Paste a Python traceback or a JavaScript console error. Error Decoder names the error, explains it in simple words, and shows you exactly how to fix it — with before / after code. Free, no sign-up, nothing leaves your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#000000;
+    --panel:#111111;
+    --panel-2:#0d0d0d;
+    --panel-3:#161616;
+    --border:rgba(255,255,255,.09);
+    --border-strong:rgba(255,255,255,.16);
+    --text:#f4f4f4;
+    --muted:#9d9d9d;
+    --muted-2:#6f6f6f;
+    --accent:#0099FF;
+    --accent-soft:rgba(0,153,255,.12);
+    --accent-border:rgba(0,153,255,.45);
+    --radius:16px;
+    --font-display:"Space Grotesk", "Inter", system-ui, sans-serif;
+    --font-body:"Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono:"JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  *, *::before, *::after{ box-sizing:border-box; }
+  html{ -webkit-text-size-adjust:100%; }
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:var(--font-body);
+    font-size:16px;
+    line-height:1.6;
+    overflow-x:hidden;
+  }
+  body::before{
+    content:"";
+    position:fixed;
+    inset:0;
+    pointer-events:none;
+    background:radial-gradient(720px 340px at 50% -80px, rgba(0,153,255,.10), transparent 70%);
+  }
+  ::selection{ background:rgba(0,153,255,.35); }
+  a{ color:var(--accent); }
+  .container{ width:100%; max-width:1120px; margin:0 auto; padding:0 20px; position:relative; }
+
+  /* ---------- Top bar ---------- */
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between; gap:16px;
+    padding:20px 0;
+  }
+  .logo{ display:flex; align-items:center; gap:12px; text-decoration:none; color:var(--text); }
+  .logo-mark{
+    width:38px; height:38px; flex:0 0 38px;
+    display:grid; place-items:center;
+    font-family:var(--font-mono); font-weight:600; font-size:15px; color:var(--accent);
+    background:var(--panel);
+    border:1px solid var(--accent-border);
+    border-radius:11px;
+    box-shadow:0 0 22px rgba(0,153,255,.28);
+  }
+  .logo-name{ font-family:var(--font-display); font-weight:700; font-size:19px; letter-spacing:-.01em; }
+  .logo-name em{ font-style:normal; color:var(--accent); }
+  .topbar-badge{
+    font-family:var(--font-mono); font-size:11.5px; letter-spacing:.08em;
+    color:var(--muted);
+    border:1px solid var(--border);
+    background:var(--panel);
+    border-radius:999px; padding:8px 14px;
+    white-space:nowrap;
+  }
+  .topbar-badge b{ color:var(--accent); font-weight:600; }
+
+  /* ---------- Hero ---------- */
+  .hero{ padding:36px 0 30px; }
+  .eyebrow{
+    font-family:var(--font-mono); font-size:12px; font-weight:500;
+    letter-spacing:.18em; text-transform:uppercase; color:var(--accent);
+    margin:0 0 16px;
+  }
+  h1{
+    font-family:var(--font-display); font-weight:700;
+    font-size:clamp(2rem, 6.4vw, 3.55rem);
+    line-height:1.08; letter-spacing:-.02em;
+    margin:0 0 18px; max-width:820px;
+  }
+  h1 .accent{ color:var(--accent); text-shadow:0 0 32px rgba(0,153,255,.35); }
+  .hero-sub{
+    color:var(--muted); font-size:clamp(1rem, 2.2vw, 1.14rem); line-height:1.65;
+    max-width:660px; margin:0 0 22px;
+  }
+  .stats{ display:flex; flex-wrap:wrap; gap:8px; margin:0; padding:0; list-style:none; }
+  .stats li{
+    font-family:var(--font-mono); font-size:12.5px; color:var(--muted);
+    border:1px solid var(--border); background:var(--panel);
+    border-radius:999px; padding:8px 14px;
+  }
+  .stats li b{ color:var(--text); font-weight:600; }
+
+  /* ---------- Layout ---------- */
+  .layout{ display:grid; gap:20px; padding-bottom:8px; }
+  @media (min-width:960px){
+    .layout{ grid-template-columns:1fr 1.12fr; align-items:start; }
+    .result-col{ position:sticky; top:20px; }
+  }
+  .card{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    padding:20px;
+  }
+  @media (min-width:768px){ .card{ padding:24px; } }
+  .card-label{
+    font-family:var(--font-mono); font-size:11px; font-weight:500;
+    letter-spacing:.16em; text-transform:uppercase; color:var(--muted);
+    margin:0 0 12px;
+  }
+
+  /* ---------- Input ---------- */
+  textarea{
+    width:100%; min-height:230px;
+    background:#0a0a0a; color:var(--text);
+    border:1px solid var(--border-strong); border-radius:12px;
+    font-family:var(--font-mono); font-size:13.5px; line-height:1.65;
+    padding:14px 16px; resize:vertical; display:block;
+  }
+  textarea::placeholder{ color:var(--muted-2); }
+  textarea:focus{
+    outline:none; border-color:var(--accent);
+    box-shadow:0 0 0 3px rgba(0,153,255,.18), 0 0 24px rgba(0,153,255,.12);
+  }
+  .actions{ display:flex; gap:12px; margin-top:14px; }
+  .btn{
+    font-family:var(--font-body); font-size:15px; font-weight:600;
+    min-height:50px; padding:13px 22px;
+    border-radius:12px; border:1px solid transparent;
+    cursor:pointer; transition:transform .15s ease, box-shadow .15s ease, border-color .15s ease, background .15s ease;
+  }
+  .btn:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  .btn-primary{ flex:1; background:var(--accent); color:#04121c; }
+  .btn-primary:hover{ box-shadow:0 8px 28px rgba(0,153,255,.45); transform:translateY(-1px); }
+  .btn-primary:active{ transform:translateY(0); }
+  .btn-ghost{ background:transparent; border-color:var(--border-strong); color:var(--text); }
+  .btn-ghost:hover{ border-color:var(--accent-border); color:#fff; }
+  .hint{ color:var(--muted-2); font-size:13px; margin:12px 0 0; }
+  .hint kbd{
+    font-family:var(--font-mono); font-size:11.5px; color:var(--muted);
+    border:1px solid var(--border); border-bottom-width:2px; border-radius:6px;
+    padding:1px 6px; background:var(--panel-2);
+  }
+  .samples{ margin-top:22px; }
+  .chips{ display:flex; flex-wrap:wrap; gap:8px; }
+  .chip{
+    font-family:var(--font-mono); font-size:12.5px; font-weight:500;
+    color:#d7d7d7; background:var(--panel-2);
+    border:1px solid var(--border); border-radius:999px;
+    padding:9px 13px; cursor:pointer;
+    display:inline-flex; align-items:center; gap:8px;
+    transition:border-color .15s ease, background .15s ease, color .15s ease;
+  }
+  .chip:hover{ border-color:var(--accent-border); background:var(--accent-soft); color:#fff; }
+  .chip:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+  .chip .tag{
+    font-size:10px; font-weight:600; letter-spacing:.08em;
+    color:var(--accent); border:1px solid var(--accent-border);
+    border-radius:5px; padding:1px 5px;
+  }
+
+  /* ---------- Result ---------- */
+  .result-empty{
+    border:1px dashed var(--border-strong); border-radius:12px;
+    padding:34px 20px; text-align:center;
+  }
+  .result-empty .glyph{
+    font-family:var(--font-display); font-weight:700; font-size:34px;
+    color:var(--accent); opacity:.85; line-height:1; display:block; margin-bottom:14px;
+    text-shadow:0 0 26px rgba(0,153,255,.4);
+  }
+  .result-empty p{ color:var(--muted); margin:0 auto; max-width:380px; font-size:15px; }
+  .result-empty p b{ color:var(--text); font-weight:600; }
+  .result-head{ display:flex; align-items:flex-start; justify-content:space-between; gap:14px; }
+  .result-head h3{
+    font-family:var(--font-display); font-weight:600; font-size:22px;
+    letter-spacing:-.01em; line-height:1.25; margin:0; overflow-wrap:anywhere;
+  }
+  .badge{
+    flex:0 0 auto;
+    font-family:var(--font-mono); font-size:11px; font-weight:600;
+    letter-spacing:.1em; text-transform:uppercase; color:var(--accent);
+    background:var(--accent-soft); border:1px solid var(--accent-border);
+    border-radius:999px; padding:6px 11px; margin-top:3px;
+  }
+  .sec-label{
+    font-family:var(--font-mono); font-size:11px; font-weight:500;
+    letter-spacing:.16em; text-transform:uppercase; color:var(--muted);
+    margin:24px 0 8px; padding-top:20px;
+    border-top:1px solid var(--border);
+    display:flex; align-items:center; gap:10px;
+  }
+  .sec-label::before{ content:""; width:8px; height:8px; background:var(--accent); border-radius:2px; box-shadow:0 0 10px rgba(0,153,255,.7); }
+  .sec-label:first-of-type{ border-top:0; padding-top:0; }
+  .result-body p{ margin:0; font-size:15.5px; line-height:1.7; color:#dcdcdc; }
+  .fix-list{ margin:0; padding:0; list-style:none; counter-reset:step; display:grid; gap:12px; }
+  .fix-list li{
+    counter-increment:step;
+    display:flex; gap:13px; align-items:flex-start;
+    font-size:15px; line-height:1.6; color:#dcdcdc;
+  }
+  .fix-list li::before{
+    content:counter(step);
+    flex:0 0 28px; width:28px; height:28px; margin-top:1px;
+    display:grid; place-items:center;
+    font-family:var(--font-mono); font-size:13px; font-weight:600; color:var(--accent);
+    border:1px solid var(--accent-border); border-radius:50%;
+    background:var(--accent-soft);
+  }
+  .fix-list code, .result-body p code{
+    font-family:var(--font-mono); font-size:.88em;
+    background:var(--panel-3); border:1px solid var(--border);
+    border-radius:6px; padding:1px 6px; color:#e8e8e8;
+  }
+  .code-block{
+    background:#0a0a0a; border:1px solid var(--border);
+    border-radius:12px; overflow:hidden; margin-top:12px;
+  }
+  .code-block.after{ border-color:rgba(0,153,255,.38); box-shadow:0 0 22px rgba(0,153,255,.10); }
+  .code-head{
+    display:flex; justify-content:space-between; align-items:center; gap:10px;
+    padding:9px 14px;
+    font-family:var(--font-mono); font-size:11px; font-weight:600;
+    letter-spacing:.13em; text-transform:uppercase;
+    border-bottom:1px solid var(--border);
+  }
+  .code-head.before{ color:var(--muted); }
+  .code-head.after{ color:var(--accent); }
+  .code-block pre{ margin:0; padding:14px 16px; overflow-x:auto; }
+  .code-block code{
+    font-family:var(--font-mono); font-size:13px; line-height:1.7;
+    color:#e8e8e8; white-space:pre;
+  }
+  .btn-copy{ width:100%; margin-top:16px; }
+  .fallback-list{ margin:0; padding:0; list-style:none; display:grid; gap:12px; }
+  .fallback-list li{ display:flex; gap:13px; align-items:flex-start; font-size:15px; line-height:1.6; color:#dcdcdc; }
+  .fallback-list li::before{
+    content:"";
+    flex:0 0 8px; width:8px; height:8px; margin-top:9px;
+    background:var(--accent); border-radius:2px; box-shadow:0 0 10px rgba(0,153,255,.7);
+  }
+  .fallback-list code{
+    font-family:var(--font-mono); font-size:.88em;
+    background:var(--panel-3); border:1px solid var(--border);
+    border-radius:6px; padding:1px 6px; color:#e8e8e8;
+  }
+
+  /* ---------- Sections ---------- */
+  section{ padding:44px 0 8px; }
+  h2{
+    font-family:var(--font-display); font-weight:700; font-size:clamp(1.5rem, 3.4vw, 1.9rem);
+    letter-spacing:-.015em; line-height:1.2; margin:0 0 10px;
+  }
+  .section-sub{ color:var(--muted); margin:0 0 22px; max-width:640px; }
+  .lang-group{ margin-bottom:22px; }
+  .lang-group h3{
+    font-family:var(--font-mono); font-size:12px; font-weight:600;
+    letter-spacing:.16em; text-transform:uppercase; color:var(--accent);
+    margin:0 0 12px;
+  }
+  .pills{ display:flex; flex-wrap:wrap; gap:8px; }
+  .pill{
+    font-family:var(--font-mono); font-size:13px; color:#d7d7d7;
+    background:var(--panel); border:1px solid var(--border);
+    border-radius:10px; padding:10px 14px;
+    transition:border-color .15s ease;
+  }
+  .pill:hover{ border-color:var(--accent-border); color:#fff; }
+  .guide-grid{ display:grid; gap:14px; }
+  @media (min-width:768px){ .guide-grid{ grid-template-columns:repeat(2, 1fr); } }
+  @media (min-width:1024px){ .guide-grid{ grid-template-columns:repeat(4, 1fr); } }
+  .guide-step{
+    background:var(--panel); border:1px solid var(--border);
+    border-radius:var(--radius); padding:20px;
+  }
+  .guide-step .num{
+    font-family:var(--font-mono); font-size:13px; font-weight:600; color:var(--accent);
+    border:1px solid var(--accent-border); background:var(--accent-soft);
+    width:30px; height:30px; border-radius:50%;
+    display:grid; place-items:center; margin-bottom:14px;
+  }
+  .guide-step h4{ font-family:var(--font-display); font-size:16.5px; font-weight:600; margin:0 0 6px; letter-spacing:-.01em; }
+  .guide-step p{ color:var(--muted); font-size:14.5px; margin:0; line-height:1.6; }
+  .guide-step code{
+    font-family:var(--font-mono); font-size:.88em; color:#e8e8e8;
+    background:var(--panel-3); border:1px solid var(--border);
+    border-radius:6px; padding:1px 6px;
+  }
+
+  footer{
+    margin-top:56px; padding:26px 0 40px;
+    border-top:1px solid var(--border);
+    display:flex; flex-wrap:wrap; gap:10px 24px; justify-content:space-between;
+    color:var(--muted-2); font-size:13.5px;
+  }
+  footer b{ color:var(--muted); font-weight:600; }
+  @media (max-width:380px){
+    .container{ padding:0 16px; }
+    .topbar-badge{ display:none; }
+    .card{ padding:18px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header class="topbar">
+    <a class="logo" href="#">
+      <span class="logo-mark">&lt;/&gt;</span>
+      <span class="logo-name">Error <em>Decoder</em></span>
+    </a>
+    <span class="topbar-badge">Python &nbsp;·&nbsp; JavaScript &nbsp;·&nbsp; <b>100% client-side</b></span>
+  </header>
+
+  <main>
+    <section class="hero" style="padding-top:36px;">
+      <p class="eyebrow">Paste the error &nbsp;·&nbsp; Get the fix</p>
+      <h1>Cryptic error in.<br><span class="accent">Plain-English fix</span> out.</h1>
+      <p class="hero-sub">Paste a Python traceback or a JavaScript console error. Error Decoder names the error, explains it in simple words, and shows you exactly how to fix it — with before / after code.</p>
+      <ul class="stats">
+        <li><b>23</b> errors decoded</li>
+        <li><b>2</b> languages</li>
+        <li><b>0</b> servers — nothing leaves your browser</li>
+      </ul>
+    </section>
+
+    <div class="layout">
+      <!-- Input -->
+      <div class="card">
+        <p class="card-label">Paste your error</p>
+        <label for="errorInput" style="position:absolute; left:-9999px;">Paste your error message or stack trace</label>
+        <textarea id="errorInput" spellcheck="false" placeholder="Paste the full error or traceback here…
+
+Example:
+Traceback (most recent call last):
+  File &quot;app.py&quot;, line 4, in &lt;module&gt;
+    print(user_name)
+NameError: name 'user_name' is not defined"></textarea>
+        <div class="actions">
+          <button class="btn btn-primary" id="decodeBtn" type="button">Decode error</button>
+          <button class="btn btn-ghost" id="clearBtn" type="button">Clear</button>
+        </div>
+        <p class="hint">Tip: press <kbd>Ctrl</kbd> + <kbd>Enter</kbd> to decode. Paste the full traceback — the last line is the real error.</p>
+
+        <div class="samples">
+          <p class="card-label">Try a sample</p>
+          <div class="chips" id="sampleChips"></div>
+        </div>
+      </div>
+
+      <!-- Result -->
+      <div class="card result-col" id="result" aria-live="polite">
+        <div class="result-empty">
+          <span class="glyph">&lt;/&gt;</span>
+          <p><b>Your decoded error will appear here.</b><br>Paste an error on the left and press Decode — or tap one of the samples to see it work.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Supported errors -->
+    <section id="supported">
+      <h2>What it can decode</h2>
+      <p class="section-sub">Twenty-three of the most common Python and JavaScript errors — the ones beginners hit every day. More are added over time.</p>
+      <div class="lang-group">
+        <h3>Python — 13 errors</h3>
+        <div class="pills" id="supportedPython"></div>
+      </div>
+      <div class="lang-group">
+        <h3>JavaScript — 10 errors</h3>
+        <div class="pills" id="supportedJs"></div>
+      </div>
+    </section>
+
+    <!-- How to read any error -->
+    <section id="guide">
+      <h2>How to read any error</h2>
+      <p class="section-sub">Even when Error Decoder does not recognise an error, these four steps will point you at the answer.</p>
+      <div class="guide-grid">
+        <div class="guide-step">
+          <span class="num">1</span>
+          <h4>Read the last line first</h4>
+          <p>The last line of a traceback is the real error. Everything above it just shows how the code got there.</p>
+        </div>
+        <div class="guide-step">
+          <span class="num">2</span>
+          <h4>The name comes first</h4>
+          <p><code>NameError</code>, <code>TypeError</code>, <code>ReferenceError</code> — the name tells you the kind of problem before you read the message.</p>
+        </div>
+        <div class="guide-step">
+          <span class="num">3</span>
+          <h4>Find the file and line</h4>
+          <p>The lines above the error name the file and line number. Open that exact line — the bug is usually there or just before it.</p>
+        </div>
+        <div class="guide-step">
+          <span class="num">4</span>
+          <h4>Search name + message</h4>
+          <p>Search the error name together with its short message, for example <code>NameError name x is not defined</code>.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span><b>Error Decoder</b> — built with vanilla HTML, CSS and JavaScript. No frameworks, no tracking, no server.</span>
+    <span>MIT License · <span id="year">2026</span></span>
+  </footer>
+</div>
+
+<script>
+/* ============================================================
+   Error Decoder — detection engine
+   Each entry: patterns are tried in order; the entry with the
+   most pattern matches wins. Ties go to the earlier (more
+   specific) entry, so specific errors are listed BEFORE the
+   generic Python TypeError / SyntaxError entries at the end.
+   ============================================================ */
+const ERRORS = [
+  {
+    id: "name-error",
+    name: "NameError",
+    lang: "Python",
+    patterns: [/nameerror/i, /name ['"]?\w+['"]? is not defined/i],
+    meaning: "Python does not know this name. You used a variable or function name that was never created, or you spelled it differently from how you defined it.",
+    why: "A typo in the name, using a variable before you create it, or forgetting to import or define it.",
+    fix: [
+      "Check the spelling of the name in the error — compare it with where you defined it.",
+      "Make sure the variable is created before the line that uses it.",
+      "If it comes from another file or library, import it first.",
+      "Run the code again and check the error is gone."
+    ],
+    before: "userName = \"Zain\"\nprint(user_name)  # NameError",
+    after: "userName = \"Zain\"\nprint(userName)"
+  },
+  {
+    id: "unbound-local",
+    name: "UnboundLocalError",
+    lang: "Python",
+    patterns: [/unboundlocalerror/i, /referenced before assignment/i],
+    meaning: "You used a local variable inside a function before giving it a value in that same function.",
+    why: "Python sees you assign the name later in the function, so it treats it as local everywhere — including before the assignment.",
+    fix: [
+      "Give the variable a value before you use it in the function.",
+      "If you meant the global variable, add global count at the top of the function.",
+      "Or pass the value in as a function argument instead.",
+      "Keep the name different from the global one if that avoids confusion."
+    ],
+    before: "count = 0\n\ndef add():\n    count = count + 1  # UnboundLocalError",
+    after: "count = 0\n\ndef add():\n    global count\n    count = count + 1"
+  },
+  {
+    id: "index-error",
+    name: "IndexError",
+    lang: "Python",
+    patterns: [/indexerror/i, /list index out of range/i],
+    meaning: "You asked for an item at a position that does not exist in the list. Lists start at 0, so the last item is at position length - 1.",
+    why: "The index is too big, negative beyond the list, or the list is shorter (or empty) than you expected.",
+    fix: [
+      "Check the length of the list with len(my_list).",
+      "Remember the last valid index is len(my_list) - 1.",
+      "Guard the access with if index < len(my_list): before using it.",
+      "If the list can be empty, handle that case first."
+    ],
+    before: "scores = [10, 20, 30]\nprint(scores[3])  # IndexError",
+    after: "scores = [10, 20, 30]\nprint(scores[len(scores) - 1])  # 30"
+  },
+  {
+    id: "key-error",
+    name: "KeyError",
+    lang: "Python",
+    patterns: [/keyerror/i],
+    meaning: "You asked a dictionary for a key that it does not contain.",
+    why: "The key was spelled differently, never added, or the data you loaded does not have that field.",
+    fix: [
+      "Print the dictionary keys with print(my_dict.keys()) to see what exists.",
+      "Fix the spelling of the key.",
+      "Use my_dict.get('email', 'not given') to get a safe default instead of crashing.",
+      "Check the key exists first with if 'email' in my_dict:."
+    ],
+    before: "user = {\"name\": \"Zain\"}\nprint(user[\"email\"])  # KeyError",
+    after: "user = {\"name\": \"Zain\"}\nprint(user.get(\"email\", \"not given\"))"
+  },
+  {
+    id: "module-not-found",
+    name: "ModuleNotFoundError",
+    lang: "Python",
+    patterns: [/modulenotfounderror/i, /no module named/i, /importerror/i],
+    meaning: "Python cannot find the library you tried to import. It is not installed in the Python you are running.",
+    why: "The package was never installed, or it was installed for a different Python version or virtual environment.",
+    fix: [
+      "Install it with pip install requests (use the real package name).",
+      "Make sure you run the code with the same Python where you installed it.",
+      "If you use a virtual environment, activate it first, then install.",
+      "Check the spelling of the import name."
+    ],
+    before: "import requests  # ModuleNotFoundError",
+    after: "# Terminal:\npip install requests\n\n# Then in your code:\nimport requests"
+  },
+  {
+    id: "indentation-error",
+    name: "IndentationError",
+    lang: "Python",
+    patterns: [/indentationerror/i, /unexpected indent/i, /expected an indented block/i],
+    meaning: "Python uses spaces at the start of a line to know which block of code a line belongs to. This error means the spaces are inconsistent.",
+    why: "Mixed tabs and spaces, or a line inside a block (like after if:) is not indented.",
+    fix: [
+      "Use only spaces (4 per level) — never mix tabs and spaces.",
+      "Indent every line that belongs inside if, for, def, or while by one level.",
+      "Turn on 'show whitespace' in your editor to spot the bad line.",
+      "Run a formatter like black to fix the whole file."
+    ],
+    before: "if age >= 18:\nprint(\"Adult\")  # IndentationError",
+    after: "if age >= 18:\n    print(\"Adult\")"
+  },
+  {
+    id: "zero-division",
+    name: "ZeroDivisionError",
+    lang: "Python",
+    patterns: [/zerodivisionerror/i, /division by zero/i],
+    meaning: "Your code tried to divide a number by zero, which is not possible in maths or in Python.",
+    why: "The divisor was zero — often because a count or total was 0, or a value was empty.",
+    fix: [
+      "Check what the divisor is before dividing — print it.",
+      "Add a guard: only divide when the divisor is not zero.",
+      "Decide what the result should be when the divisor is 0 (for example, 0).",
+      "Fix the data or logic that made the divisor zero."
+    ],
+    before: "average = total / count  # ZeroDivisionError if count is 0",
+    after: "average = total / count if count != 0 else 0"
+  },
+  {
+    id: "attribute-error",
+    name: "AttributeError",
+    lang: "Python",
+    patterns: [/attributeerror/i, /has no attribute/i, /'nonetype' object has no attribute/i],
+    meaning: "You tried to use a method or property that this object does not have — for example, calling .split() on a value that is None.",
+    why: "The value is a different type than you expected (often None), or you misspelled the method name.",
+    fix: [
+      "Print the value and its type: print(value, type(value)).",
+      "Check you did not forget to return a value from a function (that gives None).",
+      "Fix the spelling of the method name.",
+      "Only call the method after you are sure the value is the right type."
+    ],
+    before: "name = None\nprint(name.split())  # AttributeError",
+    after: "name = \"muhammad zain\"\nprint(name.split())  # ['muhammad', 'zain']"
+  },
+  {
+    id: "value-error",
+    name: "ValueError",
+    lang: "Python",
+    patterns: [/valueerror/i, /invalid literal for int/i],
+    meaning: "The value has the right type but the wrong content — for example, trying to turn the text 'abc' into a number.",
+    why: "Data from a user or a file was not in the format your code expected.",
+    fix: [
+      "Print the value to see what it actually contains.",
+      "Clean or check the input before converting it.",
+      "Use try / except ValueError to handle bad input gracefully.",
+      "Give the user a clear message about the format you need."
+    ],
+    before: "age = int(\"abc\")  # ValueError",
+    after: "text = input(\"Age: \")\nif text.isdigit():\n    age = int(text)"
+  },
+  {
+    id: "file-not-found",
+    name: "FileNotFoundError",
+    lang: "Python",
+    patterns: [/filenotfounderror/i, /no such file or directory/i],
+    meaning: "Python cannot find the file you asked it to open. The name or the folder path is wrong, or the file is not there.",
+    why: "A typo in the file name, the wrong folder, or the code runs from a different working directory than you think.",
+    fix: [
+      "Check the file name spelling, including the extension (.csv, .txt).",
+      "Print the current folder with import os; print(os.getcwd()).",
+      "Use the full path, or a path relative to the script file.",
+      "Make sure the file actually exists in that folder."
+    ],
+    before: "open(\"data.csv\")  # FileNotFoundError",
+    after: "import os\npath = os.path.join(os.path.dirname(__file__), \"data.csv\")\nopen(path)"
+  },
+  {
+    id: "recursion-error",
+    name: "RecursionError",
+    lang: "Python",
+    patterns: [/recursionerror/i, /maximum recursion depth exceeded/i],
+    meaning: "A function keeps calling itself forever and Python stopped it after about 1,000 calls to avoid crashing.",
+    why: "The function has no working stop condition, or the stop condition is never reached.",
+    fix: [
+      "Check the base case — the condition that stops the recursion.",
+      "Make sure each call moves closer to the base case.",
+      "Test with a small input first.",
+      "If the input is legitimately deep, rewrite it as a loop."
+    ],
+    before: "def countdown(n):\n    return countdown(n - 1)  # RecursionError",
+    after: "def countdown(n):\n    if n <= 0:\n        return \"Done!\"\n    return countdown(n - 1)"
+  },
+  {
+    id: "js-read-undefined",
+    name: "Cannot read properties of undefined / null",
+    lang: "JavaScript",
+    patterns: [/cannot read propert\w* of (undefined|null)/i, /reading '/i],
+    meaning: "Your code tried to read a property (like .length or .name) from a value that is undefined or null — meaning it was never set.",
+    why: "A variable was not given a value, a function returned nothing, or data from an API arrived in a different shape than expected.",
+    fix: [
+      "Find the line and check which value is undefined — add console.log(value) before it.",
+      "Check the spelling of the property and the variable.",
+      "Use optional chaining: user?.name instead of user.name.",
+      "Give the value a default, or check it exists first with if (user) { ... }."
+    ],
+    before: "const user = undefined;\nconsole.log(user.name);  // TypeError",
+    after: "const user = undefined;\nconsole.log(user?.name);  // undefined, no crash"
+  },
+  {
+    id: "js-not-defined",
+    name: "ReferenceError: is not defined",
+    lang: "JavaScript",
+    patterns: [/referenceerror/i, /\bis not defined\b/i],
+    meaning: "JavaScript does not know this variable name. It was never declared, or it is used outside the place where it was declared.",
+    why: "A typo, a missing declaration (let / const / var), or using a variable outside its scope.",
+    fix: [
+      "Check the spelling of the variable name.",
+      "Declare it first: const total = 0; before you use it.",
+      "If it is declared inside a function, move the declaration out or use it inside that function.",
+      "Check the script file is loaded before the code that uses it."
+    ],
+    before: "console.log(total);  // ReferenceError: total is not defined",
+    after: "const total = 0;\nconsole.log(total);"
+  },
+  {
+    id: "js-call-stack",
+    name: "RangeError: Maximum call stack size exceeded",
+    lang: "JavaScript",
+    patterns: [/maximum call stack size exceeded/i, /rangeerror/i],
+    meaning: "A function keeps calling itself forever and the browser stopped it because the call stack ran out of space.",
+    why: "The function has no working stop condition, or the stop condition is never reached.",
+    fix: [
+      "Add a base case — a condition that stops the recursion.",
+      "Make sure each call gets closer to the base case.",
+      "Test with a small number first.",
+      "If the input is legitimately deep, rewrite it as a loop."
+    ],
+    before: "function countdown(n) {\n  return countdown(n - 1);  // RangeError\n}",
+    after: "function countdown(n) {\n  if (n <= 0) return \"Done!\";\n  return countdown(n - 1);\n}"
+  },
+  {
+    id: "js-not-a-function",
+    name: "TypeError: is not a function",
+    lang: "JavaScript",
+    patterns: [/is not a function/i],
+    meaning: "You tried to call something as a function, but it is not a function — it might be a variable, a number, or undefined.",
+    why: "A typo in the function name, the function was never defined, or a variable with the same name replaced it.",
+    fix: [
+      "Check the spelling of the function name.",
+      "Make sure the function is defined before you call it.",
+      "Check you did not overwrite the function name with a variable.",
+      "Add console.log(typeof myFunc) — it should print 'function'."
+    ],
+    before: "user.getName();  // TypeError: user.getName is not a function",
+    after: "const user = { getName() { return \"Zain\"; } };\nuser.getName();"
+  },
+  {
+    id: "js-set-null",
+    name: "TypeError: Cannot set properties of null / undefined",
+    lang: "JavaScript",
+    patterns: [/cannot set propert/i, /setting '/i],
+    meaning: "Your code tried to set a property on null or undefined — for example, assigning a value to an element that does not exist on the page.",
+    why: "document.querySelector found no element (wrong id or class), or the script ran before the page finished loading.",
+    fix: [
+      "Check the element id or class in your HTML — it must match exactly.",
+      "Add console.log(element) — if it prints null, the element was not found.",
+      "Run your script after the page loads, or put the script tag at the end of the body.",
+      "Guard it: if (element) { element.textContent = 'Hi'; }."
+    ],
+    before: "document.querySelector(\"#title\").textContent = \"Hi\";\n// TypeError if no element has id=\"title\"",
+    after: "const title = document.querySelector(\"#title\");\nif (title) title.textContent = \"Hi\";"
+  },
+  {
+    id: "js-unexpected-identifier",
+    name: "SyntaxError: Unexpected identifier",
+    lang: "JavaScript",
+    patterns: [/unexpected identifier/i, /syntaxerror/i],
+    meaning: "JavaScript found a word where it did not expect one — often a missing comma, bracket, or operator on the line before.",
+    why: "A missing comma in an object, a missing closing bracket, or two values written next to each other without an operator.",
+    fix: [
+      "Check the line before the reported line — the real mistake is often there.",
+      "Look for a missing comma between items in an object or array.",
+      "Check all brackets are closed.",
+      "Use a code formatter to highlight the exact spot."
+    ],
+    before: "const user = {\n  name: \"Zain\"\n  age: 20  // Unexpected identifier (missing comma)\n};",
+    after: "const user = {\n  name: \"Zain\",\n  age: 20\n};"
+  },
+  {
+    id: "js-failed-fetch",
+    name: "TypeError: Failed to fetch",
+    lang: "JavaScript",
+    patterns: [/failed to fetch/i, /networkerror|network request failed/i],
+    meaning: "A network request (fetch) failed. The browser could not reach the server at all.",
+    why: "No internet, the server is down, the URL is wrong, or CORS blocked the request.",
+    fix: [
+      "Check your internet connection and the URL — open it in the browser.",
+      "Look at the Network tab in DevTools for the real status code.",
+      "If the API is on another domain, the server must allow CORS.",
+      "Wrap the call in try / catch and show a friendly message when it fails."
+    ],
+    before: "const res = await fetch(\"https://api.example.com/data\");\nconst data = await res.json();  // Failed to fetch",
+    after: "try {\n  const res = await fetch(\"https://api.example.com/data\");\n  if (!res.ok) throw new Error(\"HTTP \" + res.status);\n  const data = await res.json();\n} catch (err) {\n  console.error(\"Request failed:\", err.message);\n}"
+  },
+  {
+    id: "js-before-init",
+    name: "ReferenceError: Cannot access before initialization",
+    lang: "JavaScript",
+    patterns: [/cannot access .* before initialization/i, /referenceerror/i],
+    meaning: "You used a let or const variable before the line where it is declared. Unlike var, let and const cannot be used early.",
+    why: "The code uses the variable above its declaration — this is called the 'temporal dead zone'.",
+    fix: [
+      "Move the declaration (const user = ...) above the line that uses it.",
+      "Declare variables at the top of the block where you need them.",
+      "If the order cannot change, use var — but moving the declaration is cleaner.",
+      "Check for circular imports if the error comes from another file."
+    ],
+    before: "console.log(user);\nconst user = \"Zain\";  // ReferenceError",
+    after: "const user = \"Zain\";\nconsole.log(user);"
+  },
+  {
+    id: "js-unexpected-token",
+    name: "SyntaxError: Unexpected token",
+    lang: "JavaScript",
+    patterns: [/unexpected token/i, /syntaxerror/i],
+    meaning: "JavaScript found a character where it did not expect one — often an extra bracket, a missing comma, or bad JSON.",
+    why: "A typo in the code, a missing comma in an object or array, or JSON text that is not valid JSON.",
+    fix: [
+      "Look at the line and column number in the error.",
+      "Check brackets, braces, and commas around that spot.",
+      "If it comes from JSON.parse, check the JSON is valid (quotes around keys, no trailing comma).",
+      "Paste the code into a formatter to spot the bad character."
+    ],
+    before: "JSON.parse(\"{name: 'Zain'}\")  // Unexpected token",
+    after: "JSON.parse('{\"name\": \"Zain\"}')"
+  },
+  {
+    id: "js-undefined-not-object",
+    name: "TypeError: undefined is not an object (Safari)",
+    lang: "JavaScript",
+    patterns: [/is not an object/i, /evaluating '/i],
+    meaning: "Same as 'Cannot read properties of undefined' — Safari just words it differently. Your code read a property from a value that was never set.",
+    why: "A variable was not given a value, a function returned nothing, or API data arrived in a different shape.",
+    fix: [
+      "Find the line and add console.log(value) before it to see what is undefined.",
+      "Check the spelling of the property and the variable.",
+      "Use optional chaining: user?.name instead of user.name.",
+      "Check the value exists first with if (user) { ... }."
+    ],
+    before: "const user = undefined;\nconsole.log(user.name);  // undefined is not an object",
+    after: "const user = undefined;\nconsole.log(user?.name);  // undefined, no crash"
+  },
+  /* ---- Generic entries last: they only win when nothing
+     specific matches, because ties go to the earlier entry. ---- */
+  {
+    id: "syntax-error-py",
+    name: "SyntaxError",
+    lang: "Python",
+    patterns: [/syntaxerror/i, /invalid syntax/i, /unexpected eof/i],
+    meaning: "Python cannot understand your code because something is written in a way the language does not allow — often a missing bracket, quote, or colon.",
+    why: "A typo, a missing closing bracket or quote, or a colon missing after if, for, or def.",
+    fix: [
+      "Look at the line number in the error — the problem is on or just before that line.",
+      "Check every bracket and quote on that line is closed.",
+      "Check for a missing colon after if, for, while, def, or class.",
+      "Fix it and run the code again."
+    ],
+    before: "if age >= 18\n    print(\"Adult\")  # SyntaxError: expected ':'",
+    after: "if age >= 18:\n    print(\"Adult\")"
+  },
+  {
+    id: "type-error-py",
+    name: "TypeError",
+    lang: "Python",
+    patterns: [/typeerror/i, /can only concatenate/i, /unsupported operand/i, /takes \\d+ positional argument/i, /object is not (callable|subscriptable|iterable)/i, /must be str, not/i],
+    meaning: "You used a value in a way its type does not allow — for example, adding a number to text, or calling something that is not a function.",
+    why: "Two values of different types were mixed, or a function got the wrong kind of argument.",
+    fix: [
+      "Read the error message — it usually names the two types involved.",
+      "Convert the value to the right type, for example str(number) or int(text).",
+      "Check that you are calling a function, not a variable with the same name.",
+      "Print type(value) to confirm what type you actually have."
+    ],
+    before: "age = 20\nprint(\"Age: \" + age)  # TypeError",
+    after: "age = 20\nprint(\"Age: \" + str(age))"
+  }
+];
+
+const SAMPLES = [
+  {
+    label: "NameError", lang: "Python", expect: "name-error",
+    text: "Traceback (most recent call last):\n  File \"main.py\", line 4, in <module>\n    print(user_name)\nNameError: name 'user_name' is not defined"
+  },
+  {
+    label: "ZeroDivisionError", lang: "Python", expect: "zero-division",
+    text: "Traceback (most recent call last):\n  File \"app.py\", line 7, in <module>\n    average = total / count\nZeroDivisionError: division by zero"
+  },
+  {
+    label: "ModuleNotFoundError", lang: "Python", expect: "module-not-found",
+    text: "Traceback (most recent call last):\n  File \"script.py\", line 1, in <module>\n    import requests\nModuleNotFoundError: No module named 'requests'"
+  },
+  {
+    label: "Cannot read properties", lang: "JavaScript", expect: "js-read-undefined",
+    text: "Uncaught TypeError: Cannot read properties of undefined (reading 'length')\n    at showUsers (app.js:12:15)"
+  },
+  {
+    label: "is not defined", lang: "JavaScript", expect: "js-not-defined",
+    text: "Uncaught ReferenceError: total is not defined\n    at calculate (app.js:8:3)"
+  },
+  {
+    label: "Maximum call stack", lang: "JavaScript", expect: "js-call-stack",
+    text: "Uncaught RangeError: Maximum call stack size exceeded\n    at countdown (app.js:5:3)"
+  }
+];
+
+/* ---------------- Helpers ---------------- */
+function escapeHtml(s){
+  return String(s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function detectLanguage(text){
+  if (/traceback/i.test(text) || /\.py\b/i.test(text) || /\bdef\s+\w+\s*\(|^\s*import\s+\w+/im.test(text)) return "Python";
+  if (/uncaught/i.test(text) || /\.js\b/i.test(text) || /console\.|=>|const\s+\w+\s*=|let\s+\w+\s*=|function\s+\w+\s*\(/i.test(text)) return "JavaScript";
+  return "Unknown";
+}
+
+function decodeError(text){
+  const input = (text || "").trim();
+  if (!input) return null;
+  let best = null, bestScore = 0;
+  for (const err of ERRORS){
+    let score = 0;
+    for (const re of err.patterns){ if (re.test(input)) score++; }
+    if (score > bestScore){ bestScore = score; best = err; }
+  }
+  return best;
+}
+
+/* ---------------- Rendering ---------------- */
+const resultEl = document.getElementById("result");
+const inputEl = document.getElementById("errorInput");
+
+function renderResult(err){
+  const steps = err.fix.map(function(s){ return "<li>" + escapeHtml(s) + "</li>"; }).join("");
+  resultEl.innerHTML =
+    '<div class="result-head">' +
+      "<h3>" + escapeHtml(err.name) + "</h3>" +
+      '<span class="badge">' + escapeHtml(err.lang) + "</span>" +
+    "</div>" +
+    '<div class="result-body">' +
+      '<p class="sec-label">What it means</p>' +
+      "<p>" + escapeHtml(err.meaning) + "</p>" +
+      '<p class="sec-label">Why it happens</p>' +
+      "<p>" + escapeHtml(err.why) + "</p>" +
+      '<p class="sec-label">How to fix</p>' +
+      '<ol class="fix-list">' + steps + "</ol>" +
+      '<p class="sec-label">Before — broken</p>' +
+      '<div class="code-block"><div class="code-head before"><span>Before</span><span>Broken</span></div><pre><code>' + escapeHtml(err.before) + "</code></pre></div>" +
+      '<p class="sec-label">After — fixed</p>' +
+      '<div class="code-block after"><div class="code-head after"><span>After</span><span>Fixed</span></div><pre><code>' + escapeHtml(err.after) + "</code></pre></div>" +
+      '<button class="btn btn-ghost btn-copy" id="copyFixBtn" type="button">Copy fix</button>' +
+    "</div>";
+
+  const copyBtn = document.getElementById("copyFixBtn");
+  copyBtn.addEventListener("click", function(){
+    const text =
+      "Error: " + err.name + " (" + err.lang + ")\n\n" +
+      "What it means:\n" + err.meaning + "\n\n" +
+      "Why it happens:\n" + err.why + "\n\n" +
+      "How to fix:\n" + err.fix.map(function(s, i){ return (i + 1) + ". " + s; }).join("\n") + "\n\n" +
+      "Fixed code:\n" + err.after;
+    const done = function(){ copyBtn.textContent = "Copied!"; setTimeout(function(){ copyBtn.textContent = "Copy fix"; }, 1800); };
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done, function(){ fallbackCopy(text, done); });
+    } else {
+      fallbackCopy(text, done);
+    }
+  });
+}
+
+function fallbackCopy(text, done){
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand("copy"); } catch (e) { /* clipboard unavailable */ }
+  document.body.removeChild(ta);
+  done();
+}
+
+function renderFallback(inputText){
+  const lang = detectLanguage(inputText);
+  const langNote = lang === "Unknown"
+    ? "We could not tell whether this is Python or JavaScript from the text."
+    : "This looks like " + lang + ".";
+  resultEl.innerHTML =
+    '<div class="result-head">' +
+      "<h3>No exact match found</h3>" +
+      '<span class="badge">' + escapeHtml(lang) + "</span>" +
+    "</div>" +
+    '<div class="result-body">' +
+      "<p style=\"margin-top:14px;\">This error is not in the knowledge base yet — it already covers 23 common errors. " + escapeHtml(langNote) + "</p>" +
+      '<p class="sec-label">Read the traceback like this</p>' +
+      '<ul class="fallback-list">' +
+        "<li>Scroll to the <b>last line</b> of the traceback — that is the real error.</li>" +
+        "<li>The <b>error name comes first</b> (for example NameError), then a short message.</li>" +
+        "<li>The lines above it name the <b>file and line number</b> — open that exact line.</li>" +
+        "<li>Search the error name together with its message, for example <code>NameError name x is not defined</code>.</li>" +
+      "</ul>" +
+      '<p class="sec-label">What to paste next time</p>' +
+      "<p>Paste the full traceback, not just one line — the last line and the file name help the most.</p>" +
+    "</div>";
+}
+
+function renderEmpty(){
+  resultEl.innerHTML =
+    '<div class="result-empty">' +
+      '<span class="glyph">&lt;/&gt;</span>' +
+      "<p><b>Paste an error first.</b><br>Add your error on the left and press Decode — or tap one of the samples below it.</p>" +
+    "</div>";
+}
+
+function doDecode(){
+  const text = inputEl.value;
+  if (!text.trim()){ renderEmpty(); inputEl.focus(); return; }
+  const err = decodeError(text);
+  if (err) renderResult(err);
+  else renderFallback(text);
+  if (window.innerWidth < 960 && resultEl.scrollIntoView){
+    resultEl.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+}
+
+/* ---------------- Wiring ---------------- */
+document.getElementById("decodeBtn").addEventListener("click", doDecode);
+document.getElementById("clearBtn").addEventListener("click", function(){
+  inputEl.value = "";
+  renderEmpty();
+  inputEl.focus();
+});
+inputEl.addEventListener("keydown", function(e){
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter"){ e.preventDefault(); doDecode(); }
+});
+
+const chipsWrap = document.getElementById("sampleChips");
+chipsWrap.innerHTML = SAMPLES.map(function(s, i){
+  return '<button class="chip" type="button" data-index="' + i + '">' +
+    escapeHtml(s.label) + ' <span class="tag">' + (s.lang === "Python" ? "PY" : "JS") + "</span></button>";
+}).join("");
+chipsWrap.querySelectorAll(".chip").forEach(function(chip){
+  chip.addEventListener("click", function(){
+    const s = SAMPLES[Number(chip.getAttribute("data-index"))];
+    inputEl.value = s.text;
+    doDecode();
+  });
+});
+
+/* Supported-errors pills, rendered from the same knowledge base */
+function renderSupported(){
+  const py = ERRORS.filter(function(e){ return e.lang === "Python"; });
+  const js = ERRORS.filter(function(e){ return e.lang === "JavaScript"; });
+  document.getElementById("supportedPython").innerHTML =
+    py.map(function(e){ return '<span class="pill">' + escapeHtml(e.name) + "</span>"; }).join("");
+  document.getElementById("supportedJs").innerHTML =
+    js.map(function(e){ return '<span class="pill">' + escapeHtml(e.name) + "</span>"; }).join("");
+}
+renderSupported();
+
+document.getElementById("year").textContent = new Date().getFullYear();
+</script>
+</body>
+</html>
